@@ -1,0 +1,36 @@
+name: Anime Pipeline Tests
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+      - 'cursor/**'
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install System Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg fonts-liberation fonts-dejavu-core
+
+      - name: Install Python Dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install ".[dev]"
+
+      - name: Run tests
+        env:
+          DRY_RUN: "true"
+          ANIME_SIMULATE_MEDIA: "true"
+        run: pytest -q

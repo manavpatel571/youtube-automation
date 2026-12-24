@@ -14,7 +14,20 @@ dependencies = [
     "python-dotenv>=1.0.0",
     "rich>=13.0.0",
     "icrawler",
+    "requests>=2.31.0",
+    "PyYAML>=6.0.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0.0",
 ]
 
 [project.scripts]
 auto-video = "main:main"
+
+[tool.setuptools]
+py-modules = ["config", "main"]
+
+[tool.setuptools.packages.find]
+include = ["pipeline*"]

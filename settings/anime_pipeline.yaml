@@ -1,0 +1,71 @@
+# Daily AI anime / animation pipeline configuration.
+# Environment variables override these values when set.
+
+character_mode: original  # original | fan
+target_duration_seconds: 48
+min_duration_seconds: 40
+max_duration_seconds: 60
+aspect_ratio: "9:16"
+width: 1080
+height: 1920
+fps: 30
+
+youtube_queries:
+  - "AI anime shorts"
+  - "AI animation battle"
+  - "anime vs AI generated"
+  - "AI niji animation"
+
+instagram_hashtags:
+  - aianime
+  - aianimation
+  - animeai
+  - aianimeart
+
+# Optional public JSON or RSS/Atom feeds. Each item should expose a title
+# (and optionally a summary/url). Leave empty to skip.
+trend_feeds: []
+
+# Optional YouTube channel IDs whose public RSS feeds are scanned when
+# YOUTUBE_API_KEY is missing.
+youtube_channel_ids: []
+
+seed_topics:
+  - title: "Original sky-pirate vs clockwork guardian"
+    format: "vertical battle matchup"
+    hook: "Who wins when a sky-pirate meets a clockwork guardian?"
+    matchup: "sky-pirate vs clockwork guardian"
+  - title: "Parody storm mage remix"
+    format: "power-up transformation"
+    hook: "This 3-second power-up is breaking feeds."
+    matchup: "storm mage vs shadow duelist"
+  - title: "AI animation studio drop"
+    format: "behind-the-scenes short"
+    hook: "The new AI animation workflow in 45 seconds."
+    matchup: "creator vs algorithm"
+
+vidu:
+  model: viduq4-preview
+  api_base: https://api.vidu.com
+  resolution: 720p
+  duration_seconds: 8
+
+kling:
+  model: kling-4.5-preview
+  api_base: https://api-singapore.klingai.com
+  api_style: modern  # modern | legacy
+  resolution: 1080p
+  duration_seconds: 8
+
+fal:
+  model: fal-ai/flux/schnell
+  api_base: https://fal.run
+
+midjourney:
+  # Midjourney has no official public API. Point this at a proxy/webhook
+  # you control, or drop frames into MIDJOURNEY_FRAME_DIR.
+  prompt_suffix: "--niji 6 --ar 9:16 --stylize 150"
+
+poll:
+  interval_seconds: 8
+  timeout_seconds: 600

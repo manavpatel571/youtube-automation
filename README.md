@@ -27,6 +27,15 @@ python main.py upload <filename>
 | `python main.py upload <file>` | Upload a draft video to YouTube (as private) |
 | `python main.py full` | Generate + upload in one go |
 | `python main.py list` | List pending draft videos |
+| `python main.py anime` | Daily AI anime pipeline (dry-run by default) |
+| `python -m pipeline.anime` | Same anime pipeline via module CLI |
+
+## Daily AI anime pipeline
+
+A separate scheduled workflow builds 40–60s vertical AI anime/animation Shorts.
+It defaults to **dry-run** and does not post until you explicitly enable live mode.
+
+See **[docs/ANIME_PIPELINE.md](docs/ANIME_PIPELINE.md)** for secrets, dry-run review, and live posting.
 
 ## API Keys Required
 

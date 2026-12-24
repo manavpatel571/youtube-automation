@@ -1,0 +1,198 @@
+"""Anime pipeline settings loaded from YAML + environment variables."""
+
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+from dotenv import load_dotenv
+
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+load_dotenv(PROJECT_ROOT / ".env")
+
+DEFAULT_CONFIG_PATH = PROJECT_ROOT / "settings" / "anime_pipeline.yaml"
+
+
+def _truthy(value: str | None, default: bool) -> bool:
+    if value is None or str(value).strip() == "":
+        return default
+    return str(value).strip().lower() in {"1", "true", "yes", "on"}
+
+
+def _load_yaml(path: Path) -> dict[str, Any]:
+    if not path.exists():
+        return {}
+    try:
+        import yaml
+    except ImportError:
+        return {}
+    with open(path, encoding="utf-8") as handle:
+        data = yaml.safe_load(handle) or {}
+    return data if isinstance(data, dict) else {}
+
+
+def _csv(value: str | None) -> list[str]:
+    if not value:
+        return []
+    return [part.strip() for part in value.split(",") if part.strip()]
+
+
+@dataclass
+class AnimeSettings:
+    dry_run: bool = True
+    topic_override: str = ""
+    character_mode: str = "original"
+    target_duration_seconds: int = 48
+    min_duration_seconds: int = 40
+    max_duration_seconds: int = 60
+    aspect_ratio: str = "9:16"
+    width: int = 1080
+    height: int = 1920
+    fps: int = 30
+    youtube_queries: list[str] = field(default_factory=list)
+    instagram_hashtags: list[str] = field(default_factory=list)
+    trend_feeds: list[str] = field(default_factory=list)
+    youtube_channel_ids: list[str] = field(default_factory=list)
+    seed_topics: list[dict[str, str]] = field(default_factory=list)
+    vidu_model: str = "viduq4-preview"
+    vidu_api_base: str = "https://api.vidu.com"
+    vidu_resolution: str = "720p"
+    vidu_duration_seconds: int = 8
+    kling_model: str = "kling-4.5-preview"
+    kling_api_base: str = "https://api-singapore.klingai.com"
+    kling_api_style: str = "modern"
+    kling_resolution: str = "1080p"
+    kling_duration_seconds: int = 8
+    fal_model: str = "fal-ai/flux/schnell"
+    fal_api_base: str = "https://fal.run"
+    midjourney_prompt_suffix: str = "--niji 6 --ar 9:16 --stylize 150"
+    poll_interval_seconds: float = 8
+    poll_timeout_seconds: float = 600
+    simulate_media: bool = False
+    output_root: Path = PROJECT_ROOT / "output" / "anime"
+    history_file: Path = PROJECT_ROOT / "output" / "anime_history.json"
+    config_path: Path = DEFAULT_CONFIG_PATH
+
+    gemini_api_key: str | None = None
+    youtube_api_key: str | None = None
+    youtube_token: str | None = None
+    meta_access_token: str | None = None
+    instagram_account_id: str | None = None
+    vidu_api_key: str | None = None
+    kling_api_key: str | None = None
+    kling_access_key: str | None = None
+    kling_secret_key: str | None = None
+    fal_key: str | None = None
+    midjourney_api_url: str | None = None
+    midjourney_api_key: str | None = None
+    midjourney_frame_dir: Path | None = None
+    elevenlabs_api_key: str | None = None
+
+    def provider_status(self) -> dict[str, dict[str, Any]]:
+        kling_ready = bool(self.kling_api_key) or bool(
+            self.kling_access_key and self.kling_secret_key
+        )
+        frames_ready = bool(
+            self.midjourney_api_url
+            or (self.midjourney_frame_dir and self.midjourney_frame_dir.exists())
+            or self.fal_key
+            or self.gemini_api_key
+        )
+        return {
+            "gemini": {"configured": bool(self.gemini_api_key)},
+            "youtube_data_api": {"configured": bool(self.youtube_api_key)},
+            "instagram_graph": {
+                "configured": bool(self.meta_access_token and self.instagram_account_id)
+            },
+            "midjourney": {
+                "configured": bool(self.midjourney_api_url or self.midjourney_frame_dir),
+                "note": "Midjourney has no official public API; use a proxy URL or local frames.",
+            },
+            "fal_flux": {"configured": bool(self.fal_key)},
+            "character_frames": {"configured": frames_ready},
+            "vidu": {"configured": bool(self.vidu_api_key), "model": self.vidu_model},
+            "kling": {
+                "configured": kling_ready,
+                "model": self.kling_model,
+                "style": self.kling_api_style,
+            },
+            "youtube_upload": {"configured": bool(self.youtube_token)},
+            "elevenlabs": {"configured": bool(self.elevenlabs_api_key)},
+        }
+
+
+def load_settings(
+    config_path: Path | None = None,
+    dry_run: bool | None = None,
+    topic_override: str | None = None,
+) -> AnimeSettings:
+    path = Path(config_path) if config_path else Path(
+        os.getenv("ANIME_CONFIG_PATH", DEFAULT_CONFIG_PATH)
+    )
+    raw = _load_yaml(path)
+    vidu = raw.get("vidu") or {}
+    kling = raw.get("kling") or {}
+    fal = raw.get("fal") or {}
+    midjourney = raw.get("midjourney") or {}
+    poll = raw.get("poll") or {}
+
+    frame_dir = os.getenv("MIDJOURNEY_FRAME_DIR")
+    settings = AnimeSettings(
+        dry_run=_truthy(os.getenv("DRY_RUN"), True) if dry_run is None else dry_run,
+        topic_override=(topic_override if topic_override is not None else os.getenv("TOPIC_OVERRIDE", "")).strip(),
+        character_mode=os.getenv("CHARACTER_MODE", raw.get("character_mode", "original")).strip().lower(),
+        target_duration_seconds=int(os.getenv("ANIME_TARGET_DURATION", raw.get("target_duration_seconds", 48))),
+        min_duration_seconds=int(raw.get("min_duration_seconds", 40)),
+        max_duration_seconds=int(raw.get("max_duration_seconds", 60)),
+        aspect_ratio=str(raw.get("aspect_ratio", "9:16")),
+        width=int(raw.get("width", 1080)),
+        height=int(raw.get("height", 1920)),
+        fps=int(raw.get("fps", 30)),
+        youtube_queries=_csv(os.getenv("YOUTUBE_TREND_QUERIES")) or list(raw.get("youtube_queries") or []),
+        instagram_hashtags=_csv(os.getenv("INSTAGRAM_TREND_HASHTAGS")) or list(raw.get("instagram_hashtags") or []),
+        trend_feeds=_csv(os.getenv("TREND_FEED_URLS")) or list(raw.get("trend_feeds") or []),
+        youtube_channel_ids=_csv(os.getenv("YOUTUBE_CHANNEL_IDS")) or list(raw.get("youtube_channel_ids") or []),
+        seed_topics=list(raw.get("seed_topics") or []),
+        vidu_model=os.getenv("VIDU_MODEL", vidu.get("model", "viduq4-preview")),
+        vidu_api_base=os.getenv("VIDU_API_BASE", vidu.get("api_base", "https://api.vidu.com")).rstrip("/"),
+        vidu_resolution=os.getenv("VIDU_RESOLUTION", vidu.get("resolution", "720p")),
+        vidu_duration_seconds=int(os.getenv("VIDU_DURATION", vidu.get("duration_seconds", 8))),
+        kling_model=os.getenv("KLING_MODEL", kling.get("model", "kling-4.5-preview")),
+        kling_api_base=os.getenv("KLING_API_BASE", kling.get("api_base", "https://api-singapore.klingai.com")).rstrip("/"),
+        kling_api_style=os.getenv("KLING_API_STYLE", kling.get("api_style", "modern")).strip().lower(),
+        kling_resolution=os.getenv("KLING_RESOLUTION", kling.get("resolution", "1080p")),
+        kling_duration_seconds=int(os.getenv("KLING_DURATION", kling.get("duration_seconds", 8))),
+        fal_model=os.getenv("FAL_MODEL", fal.get("model", "fal-ai/flux/schnell")),
+        fal_api_base=os.getenv("FAL_API_BASE", fal.get("api_base", "https://fal.run")).rstrip("/"),
+        midjourney_prompt_suffix=os.getenv(
+            "MIDJOURNEY_PROMPT_SUFFIX",
+            midjourney.get("prompt_suffix", "--niji 6 --ar 9:16 --stylize 150"),
+        ),
+        poll_interval_seconds=float(os.getenv("ANIME_POLL_INTERVAL", poll.get("interval_seconds", 8))),
+        poll_timeout_seconds=float(os.getenv("ANIME_POLL_TIMEOUT", poll.get("timeout_seconds", 600))),
+        simulate_media=_truthy(os.getenv("ANIME_SIMULATE_MEDIA"), False),
+        output_root=Path(os.getenv("ANIME_OUTPUT_DIR", PROJECT_ROOT / "output" / "anime")),
+        history_file=Path(os.getenv("ANIME_HISTORY_FILE", PROJECT_ROOT / "output" / "anime_history.json")),
+        config_path=path,
+        gemini_api_key=os.getenv("GEMINI_API_KEY") or None,
+        youtube_api_key=os.getenv("YOUTUBE_API_KEY") or None,
+        youtube_token=os.getenv("YOUTUBE_TOKEN") or None,
+        meta_access_token=os.getenv("META_ACCESS_TOKEN") or None,
+        instagram_account_id=os.getenv("INSTAGRAM_ACCOUNT_ID") or None,
+        vidu_api_key=os.getenv("VIDU_API_KEY") or None,
+        kling_api_key=os.getenv("KLING_API_KEY") or None,
+        kling_access_key=os.getenv("KLING_ACCESS_KEY") or None,
+        kling_secret_key=os.getenv("KLING_SECRET_KEY") or None,
+        fal_key=os.getenv("FAL_KEY") or os.getenv("FAL_API_KEY") or None,
+        midjourney_api_url=os.getenv("MIDJOURNEY_API_URL") or None,
+        midjourney_api_key=os.getenv("MIDJOURNEY_API_KEY") or None,
+        midjourney_frame_dir=Path(frame_dir) if frame_dir else None,
+        elevenlabs_api_key=os.getenv("ELEVENLABS_API_KEY") or None,
+    )
+    if settings.character_mode not in {"original", "fan"}:
+        settings.character_mode = "original"
+    settings.output_root.mkdir(parents=True, exist_ok=True)
+    settings.history_file.parent.mkdir(parents=True, exist_ok=True)
+    return settings

@@ -398,7 +398,8 @@ def main():
             "  [cyan]full[/cyan]              Generate + upload in one step\n"
             "  [cyan]music[/cyan]             Generate 6 PM music video draft\n"
             "  [cyan]music-full[/cyan]        Generate 6 PM music video + upload\n"
-            "  [cyan]list[/cyan]              Show pending drafts\n\n"
+            "  [cyan]list[/cyan]              Show pending drafts\n"
+            "  [cyan]anime[/cyan]             Daily AI anime pipeline (dry-run by default)\n\n"
             "Usage: python main.py <command>",
             border_style="cyan",
             title="📺 Help",
@@ -422,9 +423,12 @@ def main():
         cmd_music_full()
     elif command == "list":
         cmd_list()
+    elif command == "anime":
+        from pipeline.anime.cli import main as anime_main
+        sys.exit(anime_main(sys.argv[2:]))
     else:
         console.print(f"[red]Unknown command: {command}[/red]")
-        console.print("  Use: generate | upload | full | music | music-full | list")
+        console.print("  Use: generate | upload | full | music | music-full | list | anime")
 
 
 if __name__ == "__main__":

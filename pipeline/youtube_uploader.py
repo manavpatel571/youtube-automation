@@ -72,6 +72,7 @@ def upload_video(
     description: str,
     tags: list[str] | None = None,
     privacy: str = None,
+    category_id: str | None = None,
 ) -> dict:
     """
     Upload a video to YouTube.
@@ -106,7 +107,7 @@ def upload_video(
             "title": title,
             "description": description,
             "tags": tags,
-            "categoryId": config.YOUTUBE_CATEGORY_ID,
+            "categoryId": category_id or config.YOUTUBE_CATEGORY_ID,
         },
         "status": {
             "privacyStatus": privacy,
