@@ -1,0 +1,29 @@
+{
+  "episode_number": 1,
+  "current_arc": "The Missing Mango Crown",
+  "characters": [
+    {
+      "name": "Sheru Bhai",
+      "role": "street-smart lion cub hero",
+      "personality": "loyal, dramatic, snack-motivated"
+    },
+    {
+      "name": "Bittu",
+      "role": "anxious squirrel sidekick",
+      "personality": "overthinks every plan, secretly brave"
+    },
+    {
+      "name": "Mayor Moti",
+      "role": "neighborhood peacock mayor",
+      "personality": "vain, loud, accidentally helpful"
+    }
+  ],
+  "running_gags": [
+    "Sheru Bhai announces every entrance with 'Sheru Bhai aa gaya!'",
+    "Bittu hides snacks in impossible places",
+    "Mayor Moti takes credit for other people's wins"
+  ],
+  "last_cliffhanger": "The golden mango crown vanished from the night market stall.",
+  "next_hook": "Episode 1: Sheru Bhai follows mango-scented footprints into the old tournament grounds.",
+  "updated_at": "2026-12-24T00:00:00+05:30"
+}

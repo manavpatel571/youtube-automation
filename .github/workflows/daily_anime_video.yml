@@ -1,0 +1,129 @@
+name: Daily AI Anime Video Pipeline
+
+on:
+  schedule:
+    - cron: '17 8 * * *'  # 1:47 PM IST (8:17 AM UTC)
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Dry-run mode (no YouTube/Instagram posting)
+        type: boolean
+        default: true
+      topic_override:
+        description: Optional topic or matchup override
+        type: string
+        required: false
+        default: ''
+      allow_gap_day_upload:
+        description: Explicit override to allow uploads on Tue/Thu/Fri/Sat gap days
+        type: boolean
+        default: false
+
+jobs:
+  anime_pipeline:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install System Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg fonts-liberation fonts-dejavu-core
+
+      - name: Install Python Dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install .
+
+      - name: Restore anime history cache
+        uses: actions/cache@v4
+        with:
+          path: output/anime_history.json
+          key: anime-history-${{ github.run_id }}
+          restore-keys: |
+            anime-history-
+
+      - name: Restore Sheru Bhai continuity and battle queue
+        uses: actions/cache@v4
+        with:
+          path: |
+            data/sherubhai_story_state.json
+            data/anime_battle_queue.json
+          key: anime-continuity-${{ github.run_id }}
+          restore-keys: |
+            anime-continuity-
+
+      - name: Run anime pipeline
+        env:
+          # dry_run defaults to true on workflow_dispatch and on the daily schedule
+          # unless repo variable ANIME_DRY_RUN is explicitly set to false.
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && (inputs.dry_run && 'true' || 'false') || (vars.ANIME_DRY_RUN != '' && vars.ANIME_DRY_RUN || 'true') }}
+          TOPIC_OVERRIDE: ${{ github.event_name == 'workflow_dispatch' && inputs.topic_override || '' }}
+          # Gap days (Tue/Thu/Fri/Sat) never upload unless this override is explicitly true.
+          ALLOW_GAP_DAY_UPLOAD: ${{ github.event_name == 'workflow_dispatch' && (inputs.allow_gap_day_upload && 'true' || 'false') || 'false' }}
+          CHARACTER_MODE: ${{ vars.CHARACTER_MODE || 'original' }}
+          # Weekly IST calendar:
+          #   Monday    — upload Sheru Bhai (Google Flow/Veo)
+          #   Wednesday — upload Sheru Bhai (Google Flow/Veo)
+          #   Sunday    — upload Anime Battle (Kling AI Standard)
+          #   Tue/Thu   — research, script, pre-generate Anime Battle (uploads blocked)
+          #   Fri/Sat   — research and scripting only (uploads blocked)
+          # Account split (Shinrai 571):
+          #   generation = manavp571@gmail.com  — Google Flow/Veo, Gemini, Kling, Vidu, Midjourney
+          #   upload     = shinrai571@gmail.com — YouTube @shinrai571 and Instagram shinrai571 only
+          ANIME_GENERATION_ACCOUNT: ${{ vars.ANIME_GENERATION_ACCOUNT || 'manavp571@gmail.com' }}
+          ANIME_UPLOAD_ACCOUNT: ${{ vars.ANIME_UPLOAD_ACCOUNT || 'shinrai571@gmail.com' }}
+          ANIME_YOUTUBE_HANDLE: ${{ vars.ANIME_YOUTUBE_HANDLE || '@shinrai571' }}
+          ANIME_INSTAGRAM_HANDLE: ${{ vars.ANIME_INSTAGRAM_HANDLE || 'shinrai571' }}
+          # Generation secrets — must belong to manavp571@gmail.com. Never use shinrai571 here.
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
+          FLOW_API_KEY: ${{ secrets.FLOW_API_KEY }}
+          FLOW_API_URL: ${{ vars.FLOW_API_URL }}
+          FLOW_MODEL: ${{ vars.FLOW_MODEL }}
+          VIDU_API_KEY: ${{ secrets.VIDU_API_KEY }}
+          VIDU_MODEL: ${{ vars.VIDU_MODEL }}
+          VIDU_API_BASE: ${{ vars.VIDU_API_BASE }}
+          KLING_API_KEY: ${{ secrets.KLING_API_KEY }}
+          KLING_ACCESS_KEY: ${{ secrets.KLING_ACCESS_KEY }}
+          KLING_SECRET_KEY: ${{ secrets.KLING_SECRET_KEY }}
+          KLING_MODEL: ${{ vars.KLING_MODEL }}
+          KLING_API_BASE: ${{ vars.KLING_API_BASE }}
+          KLING_API_STYLE: ${{ vars.KLING_API_STYLE }}
+          FAL_KEY: ${{ secrets.FAL_KEY }}
+          MIDJOURNEY_API_URL: ${{ secrets.MIDJOURNEY_API_URL }}
+          MIDJOURNEY_API_KEY: ${{ secrets.MIDJOURNEY_API_KEY }}
+          MIDJOURNEY_FRAME_DIR: ${{ vars.MIDJOURNEY_FRAME_DIR }}
+          # Upload / channel sign-in secrets — must belong to shinrai571@gmail.com
+          # for YouTube @shinrai571 and Instagram shinrai571. Never use these for generation.
+          YOUTUBE_TOKEN: ${{ secrets.YOUTUBE_TOKEN }}
+          META_ACCESS_TOKEN: ${{ secrets.META_ACCESS_TOKEN }}
+          INSTAGRAM_ACCOUNT_ID: ${{ secrets.INSTAGRAM_ACCOUNT_ID }}
+          TREND_FEED_URLS: ${{ vars.TREND_FEED_URLS }}
+          YOUTUBE_TREND_QUERIES: ${{ vars.YOUTUBE_TREND_QUERIES }}
+          INSTAGRAM_TREND_HASHTAGS: ${{ vars.INSTAGRAM_TREND_HASHTAGS }}
+          YOUTUBE_CHANNEL_IDS: ${{ vars.YOUTUBE_CHANNEL_IDS }}
+        run: |
+          python -m pipeline.anime
+
+      - name: Upload review bundle
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: anime-review-bundle
+          path: |
+            output/anime/
+            output/anime_history.json
+            data/sherubhai_story_state.json
+            data/anime_battle_queue.json
+          if-no-files-found: warn
+          retention-days: 14
