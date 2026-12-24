@@ -58,12 +58,13 @@ def assemble_video(
     _burn_and_mix(settings, stitched, audio_path, srt_path, final_path, storyboard)
 
     duration = probe_duration(final_path)
-    if duration and (duration < settings.min_duration_seconds - 1 or duration > settings.max_duration_seconds + 1):
+    min_duration, max_duration = _duration_window(settings, storyboard)
+    if duration and (duration < min_duration - 1 or duration > max_duration + 1):
         console.print(
             f"[yellow]⚠ Assembled duration {duration:.1f}s is outside "
-            f"{settings.min_duration_seconds}-{settings.max_duration_seconds}s; padding/trimming.[/yellow]"
+            f"{min_duration}-{max_duration}s; padding/trimming.[/yellow]"
         )
-        final_path = _force_duration(settings, final_path, work_dir)
+        final_path = _force_duration(settings, final_path, work_dir, storyboard)
         duration = probe_duration(final_path)
 
     console.print(f"[green]✓ Assembled {final_path.name} ({duration:.1f}s, 9:16)[/green]")
@@ -81,6 +82,7 @@ def generate_scene_clips(
     frames: list[dict[str, Any]],
     work_dir: Path,
 ) -> list[dict[str, Any]]:
+    from pipeline.anime.flow_client import generate_flow_clip
     from pipeline.anime.kling_client import generate_kling_clip
     from pipeline.anime.vidu_client import generate_vidu_clip
 
@@ -96,6 +98,8 @@ def generate_scene_clips(
         try:
             if provider == "kling":
                 meta = generate_kling_clip(settings, scene, frame, output)
+            elif provider == "flow":
+                meta = generate_flow_clip(settings, scene, frame, output)
             else:
                 refs = [frame] if frame else []
                 meta = generate_vidu_clip(settings, scene, refs, output)
@@ -281,7 +285,19 @@ def _burn_and_mix(
         )
 
 
-def _force_duration(settings: AnimeSettings, video_path: Path, work_dir: Path) -> Path:
+def _duration_window(settings: AnimeSettings, storyboard: dict[str, Any]) -> tuple[int, int]:
+    if storyboard.get("series") == "anime_battle":
+        return settings.battle_min_duration_seconds, settings.battle_max_duration_seconds
+    return settings.min_duration_seconds, settings.max_duration_seconds
+
+
+def _force_duration(
+    settings: AnimeSettings,
+    video_path: Path,
+    work_dir: Path,
+    storyboard: dict[str, Any] | None = None,
+) -> Path:
+    _, max_duration = _duration_window(settings, storyboard or {})
     target = settings.target_duration_seconds
     padded = work_dir / "anime_short_timed.mp4"
     run_ffmpeg(
@@ -289,7 +305,7 @@ def _force_duration(settings: AnimeSettings, video_path: Path, work_dir: Path) -
             "-i",
             str(video_path),
             "-vf",
-            f"tpad=stop_mode=clone:stop_duration={settings.max_duration_seconds}",
+            f"tpad=stop_mode=clone:stop_duration={max_duration}",
             "-t",
             str(target),
             "-c:v",

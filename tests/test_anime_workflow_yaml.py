@@ -44,6 +44,7 @@ def test_anime_workflow_schedule_dispatch_and_dry_run_default() -> None:
     assert dispatch["dry_run"]["default"] is True
     assert dispatch["dry_run"]["type"] == "boolean"
     assert "topic_override" in dispatch
+    assert dispatch["allow_gap_day_upload"]["default"] is False
 
     job = data["jobs"]["anime_pipeline"]
     run_step = next(step for step in job["steps"] if step.get("name") == "Run anime pipeline")
@@ -58,6 +59,9 @@ def test_anime_workflow_schedule_dispatch_and_dry_run_default() -> None:
     assert "shinrai571@gmail.com" in workflow_text
     assert "@shinrai571" in workflow_text
     assert "dry_run defaults to true" in workflow_text
+    assert "ALLOW_GAP_DAY_UPLOAD" in workflow_text
+    assert "Monday" in workflow_text
+    assert "Sunday" in workflow_text
 
     artifact = next(step for step in job["steps"] if step.get("name") == "Upload review bundle")
     assert artifact["uses"].startswith("actions/upload-artifact")
@@ -86,6 +90,13 @@ def test_docs_list_secrets_and_midjourney_limitation() -> None:
     assert "manavp571@gmail.com" in docs
     assert "shinrai571@gmail.com" in docs
     assert "@shinrai571" in docs
+    assert "Monday" in docs
+    assert "Wednesday" in docs
+    assert "Sunday" in docs
+    assert "2027-01-01T18:02:00+05:30" in docs
+    assert "2027-01-25T01:57:55+05:30" in docs
+    assert "1038" in docs
+    assert "716" in docs
 
 
 def test_yaml_declares_shinrai_account_split() -> None:
@@ -95,3 +106,14 @@ def test_yaml_declares_shinrai_account_split() -> None:
     assert accounts["upload_account"] == "shinrai571@gmail.com"
     assert accounts["youtube_handle"] == "@shinrai571"
     assert accounts["instagram_handle"] == "shinrai571"
+    schedule = data["schedule"]
+    assert schedule["upload_days"]["monday"]["series"] == "sheru_bhai"
+    assert schedule["upload_days"]["wednesday"]["generator"] == "google_flow_veo"
+    assert schedule["upload_days"]["sunday"]["series"] == "anime_battle"
+    assert schedule["gap_days"] == ["tuesday", "thursday", "friday", "saturday"]
+    assert schedule["allow_gap_day_upload"] is False
+    credits = data["credits"]
+    assert credits["google_flow"]["balance"] == 1038
+    assert credits["google_flow"]["refill_at"] == "2027-01-01T18:02:00+05:30"
+    assert credits["kling"]["balance"] == 716
+    assert credits["kling"]["refill_at"] == "2027-01-25T01:57:55+05:30"

@@ -20,6 +20,17 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--topic-override", default=None, help="Skip trend pick and use this topic")
     parser.add_argument("--config", default=None, help="Optional path to settings/anime_pipeline.yaml")
+    parser.add_argument(
+        "--run-date",
+        default=None,
+        help="ISO date (YYYY-MM-DD) in IST used for the weekly schedule; default is today in Asia/Kolkata",
+    )
+    parser.add_argument(
+        "--allow-gap-day-upload",
+        action="store_true",
+        default=False,
+        help="Explicit override that permits uploads on Tue/Thu/Fri/Sat. Off by default.",
+    )
     return parser
 
 
@@ -29,6 +40,8 @@ def main(argv: list[str] | None = None) -> int:
         config_path=args.config,
         dry_run=args.dry_run,
         topic_override=args.topic_override,
+        allow_gap_day_upload=True if args.allow_gap_day_upload else None,
+        run_date=args.run_date,
     )
     try:
         run_pipeline(settings=settings)

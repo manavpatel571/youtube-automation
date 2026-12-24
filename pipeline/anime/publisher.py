@@ -7,6 +7,7 @@ from typing import Any
 
 from rich.console import Console
 
+from pipeline.anime.schedule import DayPlan, parse_run_date, plan_for_date, uploads_allowed
 from pipeline.anime.settings import AnimeSettings
 
 console = Console()
@@ -16,11 +17,17 @@ def publish_or_hold(
     settings: AnimeSettings,
     storyboard: dict[str, Any],
     video_path: Path | None,
+    plan: DayPlan | None = None,
 ) -> dict[str, Any]:
     caption = _caption(storyboard)
+    plan = plan or plan_for_date(
+        parse_run_date(settings.run_date or None),
+        allow_gap_day_upload=settings.allow_gap_day_upload,
+    )
     result = {
         "dry_run": settings.dry_run,
         "accounts": settings.account_split(),
+        "schedule": plan.as_dict(),
         "youtube": {"attempted": False, "published": False},
         "instagram": {"attempted": False, "published": False},
         "caption": caption,
@@ -34,6 +41,17 @@ def publish_or_hold(
         )
         result["youtube"]["reason"] = "dry_run"
         result["instagram"]["reason"] = "dry_run"
+        return result
+
+    # Gap days never upload, even when dry_run is false, unless the override flag is set.
+    if not uploads_allowed(plan, dry_run=False, allow_gap_day_upload=settings.allow_gap_day_upload):
+        console.print(
+            "[yellow]Gap day upload hard-block — Tuesday/Thursday/Friday/Saturday never upload "
+            "unless --allow-gap-day-upload / ALLOW_GAP_DAY_UPLOAD is set.[/yellow]"
+        )
+        result["youtube"]["reason"] = "gap_day_upload_blocked"
+        result["instagram"]["reason"] = "gap_day_upload_blocked"
+        result["gap_day_blocked"] = True
         return result
 
     if not video_path or not Path(video_path).exists():

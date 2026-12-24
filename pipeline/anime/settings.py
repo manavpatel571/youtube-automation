@@ -87,6 +87,17 @@ class AnimeSettings:
     output_root: Path = PROJECT_ROOT / "output" / "anime"
     history_file: Path = PROJECT_ROOT / "output" / "anime_history.json"
     config_path: Path = DEFAULT_CONFIG_PATH
+    allow_gap_day_upload: bool = False
+    run_date: str = ""
+    sherubhai_state_file: Path = PROJECT_ROOT / "data" / "sherubhai_story_state.json"
+    battle_queue_file: Path = PROJECT_ROOT / "data" / "anime_battle_queue.json"
+    credits: dict[str, Any] = field(default_factory=dict)
+    schedule_config: dict[str, Any] = field(default_factory=dict)
+    battle_min_duration_seconds: int = 30
+    battle_max_duration_seconds: int = 60
+    flow_model: str = "veo-3.1"
+    flow_api_url: str = ""
+    flow_api_key: str | None = None
 
     gemini_api_key: str | None = None
     youtube_api_key: str | None = None
@@ -130,6 +141,11 @@ class AnimeSettings:
                 "configured": kling_ready,
                 "model": self.kling_model,
                 "style": self.kling_api_style,
+            },
+            "google_flow_veo": {
+                "configured": bool(self.flow_api_key and self.flow_api_url),
+                "model": self.flow_model,
+                "account": self.generation_account,
             },
             "youtube_upload": {
                 "configured": bool(self.youtube_token),
@@ -180,6 +196,8 @@ def load_settings(
     config_path: Path | None = None,
     dry_run: bool | None = None,
     topic_override: str | None = None,
+    allow_gap_day_upload: bool | None = None,
+    run_date: str | None = None,
 ) -> AnimeSettings:
     path = Path(config_path) if config_path else Path(
         os.getenv("ANIME_CONFIG_PATH", DEFAULT_CONFIG_PATH)
@@ -191,6 +209,9 @@ def load_settings(
     fal = raw.get("fal") or {}
     midjourney = raw.get("midjourney") or {}
     poll = raw.get("poll") or {}
+    flow = raw.get("flow") or {}
+    schedule = raw.get("schedule") or {}
+    credits = raw.get("credits") or {}
 
     frame_dir = os.getenv("MIDJOURNEY_FRAME_DIR")
     settings = AnimeSettings(
@@ -246,6 +267,25 @@ def load_settings(
         output_root=Path(os.getenv("ANIME_OUTPUT_DIR", PROJECT_ROOT / "output" / "anime")),
         history_file=Path(os.getenv("ANIME_HISTORY_FILE", PROJECT_ROOT / "output" / "anime_history.json")),
         config_path=path,
+        allow_gap_day_upload=(
+            _truthy(os.getenv("ALLOW_GAP_DAY_UPLOAD"), bool(schedule.get("allow_gap_day_upload", False)))
+            if allow_gap_day_upload is None
+            else allow_gap_day_upload
+        ),
+        run_date=(run_date if run_date is not None else os.getenv("ANIME_RUN_DATE", "")).strip(),
+        sherubhai_state_file=Path(
+            os.getenv("SHERUBHAI_STATE_FILE", PROJECT_ROOT / "data" / "sherubhai_story_state.json")
+        ),
+        battle_queue_file=Path(
+            os.getenv("ANIME_BATTLE_QUEUE_FILE", PROJECT_ROOT / "data" / "anime_battle_queue.json")
+        ),
+        credits=credits,
+        schedule_config=schedule,
+        battle_min_duration_seconds=int(raw.get("battle_min_duration_seconds", 30)),
+        battle_max_duration_seconds=int(raw.get("battle_max_duration_seconds", 60)),
+        flow_model=os.getenv("FLOW_MODEL", flow.get("model", "veo-3.1")),
+        flow_api_url=os.getenv("FLOW_API_URL", flow.get("api_url", "")),
+        flow_api_key=os.getenv("FLOW_API_KEY") or os.getenv("GOOGLE_FLOW_API_KEY") or None,
         gemini_api_key=os.getenv("GEMINI_API_KEY") or None,
         youtube_api_key=os.getenv("YOUTUBE_API_KEY") or None,
         youtube_token=os.getenv("YOUTUBE_TOKEN") or None,

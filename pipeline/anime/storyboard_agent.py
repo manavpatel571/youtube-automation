@@ -25,16 +25,25 @@ def generate_storyboard(
     settings: AnimeSettings,
     trend_report: dict[str, Any],
     history: list[str] | None = None,
+    series: str = "anime_battle",
+    continuity: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     history = history or []
     topic = select_topic(settings, trend_report, history)
+    if series == "sheru_bhai":
+        return _sheru_storyboard(settings, continuity or {}, topic)
+    if series == "research":
+        board = _template_storyboard(settings, trend_report, topic)
+        board["series"] = "research"
+        return board
     if settings.gemini_api_key:
         try:
             board = _gemini_storyboard(settings, trend_report, topic)
-            return _normalize_storyboard(settings, board, topic)
+            normalized = _normalize_storyboard(settings, board, topic)
+            return _as_battle_board(settings, normalized)
         except Exception as exc:  # noqa: BLE001
             console.print(f"[yellow]⚠ Gemini storyboard failed ({exc}); using template.[/yellow]")
-    return _template_storyboard(settings, trend_report, topic)
+    return _as_battle_board(settings, _template_storyboard(settings, trend_report, topic))
 
 
 def select_topic(
@@ -142,6 +151,97 @@ Constraints:
     return json.loads(raw)
 
 
+def _as_battle_board(settings: AnimeSettings, board: dict[str, Any]) -> dict[str, Any]:
+    board["series"] = "anime_battle"
+    board["setting"] = "tournament arena with a cheering crowd"
+    for scene in board.get("scenes") or []:
+        prompt = str(scene.get("prompt") or "")
+        if "crowd" not in prompt.lower():
+            scene["prompt"] = (
+                f"{prompt} Tournament setting, cheering crowd and audience in the stands, "
+                "character personality beat before the clash."
+            )
+        scene["provider"] = "kling"
+    total = int(board.get("duration_seconds") or 0)
+    if total < settings.battle_min_duration_seconds or total > settings.battle_max_duration_seconds:
+        board["duration_seconds"] = min(
+            settings.battle_max_duration_seconds,
+            max(settings.battle_min_duration_seconds, total or settings.target_duration_seconds),
+        )
+    return board
+
+
+def _sheru_storyboard(
+    settings: AnimeSettings,
+    continuity: dict[str, Any],
+    topic: dict[str, str],
+) -> dict[str, Any]:
+    episode = int(continuity.get("episode_number") or 1)
+    arc = continuity.get("current_arc") or "The Missing Mango Crown"
+    hook = continuity.get("next_hook") or topic.get("hook") or f"Sheru Bhai episode {episode}"
+    cliffhanger = continuity.get("last_cliffhanger") or ""
+    gags = continuity.get("running_gags") or []
+    names = continuity.get("character_names") or ["Sheru Bhai", "Bittu"]
+    durations = [6, 8, 10, 8, 10, 6]
+    shots = [
+        "cold open callback",
+        "character personality beat",
+        "investigation",
+        "gag payoff",
+        "chase",
+        "cliffhanger button",
+    ]
+    scenes = []
+    for index, duration in enumerate(durations, start=1):
+        scenes.append(
+            {
+                "index": index,
+                "duration": duration,
+                "provider": "flow",
+                "shot": shots[index - 1],
+                "prompt": (
+                    f"Vertical 9:16 serialized cartoon episode of Sheru Bhai, {shots[index - 1]}. "
+                    f"Arc: {arc}. Continuity: {cliffhanger}. Characters: {', '.join(names)}."
+                ),
+                "character_prompt": f"Sheru Bhai cast sheet, {', '.join(names)}, expressive faces",
+                "subtitle": hook if index == 1 else (gags[(index - 2) % len(gags)] if gags else hook),
+            }
+        )
+    board = {
+        "title": f"Sheru Bhai Ep {episode}: {arc} #Shorts",
+        "description": f"{hook} Continues from: {cliffhanger}",
+        "hashtags": ["#SheruBhai", "#shorts", "#animation", "#cartoon"],
+        "hook": hook,
+        "matchup": arc,
+        "characters": continuity.get("characters") or [],
+        "duration_seconds": sum(durations),
+        "scenes": scenes,
+        "topic": topic,
+        "character_mode": "original",
+        "aspect_ratio": "9:16",
+        "generator": "sheru_continuity",
+        "series": "sheru_bhai",
+        "episode_number": episode,
+        "current_arc": arc,
+        "running_gags": gags,
+        "last_cliffhanger": cliffhanger,
+        "next_hook": hook,
+    }
+    normalized = _normalize_storyboard(settings, board, topic)
+    normalized.update(
+        {
+            "series": "sheru_bhai",
+            "episode_number": episode,
+            "current_arc": arc,
+            "running_gags": gags,
+            "last_cliffhanger": cliffhanger,
+            "next_hook": hook,
+            "characters": continuity.get("characters") or [],
+        }
+    )
+    return normalized
+
+
 def _template_storyboard(
     settings: AnimeSettings,
     trend_report: dict[str, Any],
@@ -241,7 +341,7 @@ def _normalize_storyboard(
     for index, scene in enumerate(scenes, start=1):
         scene["index"] = index
         provider = str(scene.get("provider") or "").lower()
-        scene["provider"] = provider if provider in {"vidu", "kling"} else ("kling" if index % 2 else "vidu")
+        scene["provider"] = provider if provider in {"vidu", "kling", "flow"} else ("kling" if index % 2 else "vidu")
         scene["duration"] = int(scene.get("duration") or 6)
         scene.setdefault("prompt", topic["title"])
         scene.setdefault("character_prompt", scene["prompt"])

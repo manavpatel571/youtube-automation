@@ -81,7 +81,9 @@ def test_character_mode_original_avoids_fan_override_names() -> None:
     assert board["title"]
     assert board["hashtags"]
     providers = {scene["provider"] for scene in board["scenes"]}
-    assert "vidu" in providers and "kling" in providers
+    assert providers == {"kling"}
+    assert board["series"] == "anime_battle"
+    assert "crowd" in " ".join(scene["prompt"] for scene in board["scenes"]).lower()
 
 
 def test_character_mode_fan_can_use_trend_matchup() -> None:
@@ -150,6 +152,7 @@ def test_dry_run_pipeline_end_to_end_with_mocked_apis(tmp_path: Path, monkeypatc
     monkeypatch.setenv("FAL_KEY", "fal-test")
     monkeypatch.setenv("MIDJOURNEY_API_URL", "https://mj-proxy.test/imagine")
     monkeypatch.setenv("ANIME_POLL_INTERVAL", "0")
+    monkeypatch.setenv("ANIME_RUN_DATE", "2026-12-27")  # Sunday battle upload day
 
     settings = load_settings(dry_run=True)
     fixture_dir = tmp_path / "fixtures"
@@ -270,7 +273,7 @@ def test_dry_run_pipeline_end_to_end_with_mocked_apis(tmp_path: Path, monkeypatc
     video = Path(manifest["video_path"])
     assert video.exists()
     duration = probe_duration(video)
-    assert 40 <= duration <= 61
+    assert 30 <= duration <= 61
     storyboard = json.loads((work_dir / "storyboard.json").read_text(encoding="utf-8"))
     assert storyboard["aspect_ratio"] == "9:16"
     assert published == {"youtube": 0, "instagram": 0}

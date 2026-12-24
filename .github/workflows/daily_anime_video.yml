@@ -14,6 +14,10 @@ on:
         type: string
         required: false
         default: ''
+      allow_gap_day_upload:
+        description: Explicit override to allow uploads on Tue/Thu/Fri/Sat gap days
+        type: boolean
+        default: false
 
 jobs:
   anime_pipeline:
@@ -47,13 +51,31 @@ jobs:
           restore-keys: |
             anime-history-
 
+      - name: Restore Sheru Bhai continuity and battle queue
+        uses: actions/cache@v4
+        with:
+          path: |
+            data/sherubhai_story_state.json
+            data/anime_battle_queue.json
+          key: anime-continuity-${{ github.run_id }}
+          restore-keys: |
+            anime-continuity-
+
       - name: Run anime pipeline
         env:
           # dry_run defaults to true on workflow_dispatch and on the daily schedule
           # unless repo variable ANIME_DRY_RUN is explicitly set to false.
           DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && (inputs.dry_run && 'true' || 'false') || (vars.ANIME_DRY_RUN != '' && vars.ANIME_DRY_RUN || 'true') }}
           TOPIC_OVERRIDE: ${{ github.event_name == 'workflow_dispatch' && inputs.topic_override || '' }}
+          # Gap days (Tue/Thu/Fri/Sat) never upload unless this override is explicitly true.
+          ALLOW_GAP_DAY_UPLOAD: ${{ github.event_name == 'workflow_dispatch' && (inputs.allow_gap_day_upload && 'true' || 'false') || 'false' }}
           CHARACTER_MODE: ${{ vars.CHARACTER_MODE || 'original' }}
+          # Weekly IST calendar:
+          #   Monday    — upload Sheru Bhai (Google Flow/Veo)
+          #   Wednesday — upload Sheru Bhai (Google Flow/Veo)
+          #   Sunday    — upload Anime Battle (Kling AI Standard)
+          #   Tue/Thu   — research, script, pre-generate Anime Battle (uploads blocked)
+          #   Fri/Sat   — research and scripting only (uploads blocked)
           # Account split (Shinrai 571):
           #   generation = manavp571@gmail.com  — Google Flow/Veo, Gemini, Kling, Vidu, Midjourney
           #   upload     = shinrai571@gmail.com — YouTube @shinrai571 and Instagram shinrai571 only
@@ -65,6 +87,9 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
           YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
+          FLOW_API_KEY: ${{ secrets.FLOW_API_KEY }}
+          FLOW_API_URL: ${{ vars.FLOW_API_URL }}
+          FLOW_MODEL: ${{ vars.FLOW_MODEL }}
           VIDU_API_KEY: ${{ secrets.VIDU_API_KEY }}
           VIDU_MODEL: ${{ vars.VIDU_MODEL }}
           VIDU_API_BASE: ${{ vars.VIDU_API_BASE }}
@@ -98,5 +123,7 @@ jobs:
           path: |
             output/anime/
             output/anime_history.json
+            data/sherubhai_story_state.json
+            data/anime_battle_queue.json
           if-no-files-found: warn
           retention-days: 14

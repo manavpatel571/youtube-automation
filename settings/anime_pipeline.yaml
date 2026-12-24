@@ -12,10 +12,54 @@ accounts:
   youtube_handle: "@shinrai571"
   instagram_handle: "shinrai571"
 
+# Weekly Shinrai 571 calendar (Asia/Kolkata).
+# Upload days: Monday + Wednesday Sheru Bhai (Google Flow/Veo), Sunday Anime Battle (Kling).
+# Gap days Tue/Thu/Fri/Sat: research, scripting, pre-generation only. Uploads are hard-blocked
+# unless allow_gap_day_upload is explicitly true.
+schedule:
+  timezone: Asia/Kolkata
+  upload_days:
+    monday:
+      series: sheru_bhai
+      generator: google_flow_veo
+    wednesday:
+      series: sheru_bhai
+      generator: google_flow_veo
+    sunday:
+      series: anime_battle
+      generator: kling
+  gap_days: [tuesday, thursday, friday, saturday]
+  battle_pregen_days: [tuesday, thursday]
+  battle_pregen_per_week: 2
+  battle_uploads_per_month: 4
+  allow_gap_day_upload: false
+
+# Credit refill cycles for generation plans on manavp571@gmail.com.
+credits:
+  google_flow:
+    account: "manavp571@gmail.com"
+    plan: "Veo Pro"
+    balance: 1038
+    refill_at: "2027-01-01T18:02:00+05:30"
+    cycle: monthly
+    reserve_ratio: 0.05
+    estimated_episode_cost: 80
+  kling:
+    account: "manavp571@gmail.com"
+    plan: "Standard"
+    balance: 716
+    monthly_credits: 660
+    daily_subscriber_credits: 10
+    refill_at: "2027-01-25T01:57:55+05:30"
+    reserve_ratio: 0.15
+    estimated_episode_cost: 90
+
 character_mode: original  # original | fan
 target_duration_seconds: 48
 min_duration_seconds: 40
 max_duration_seconds: 60
+battle_min_duration_seconds: 30
+battle_max_duration_seconds: 60
 aspect_ratio: "9:16"
 width: 1080
 height: 1920
@@ -76,6 +120,10 @@ midjourney:
   # Midjourney has no official public API. Point this at a proxy/webhook
   # you control, or drop frames into MIDJOURNEY_FRAME_DIR.
   prompt_suffix: "--niji 6 --ar 9:16 --stylize 150"
+
+flow:
+  model: veo-3.1
+  api_url: ""
 
 poll:
   interval_seconds: 8

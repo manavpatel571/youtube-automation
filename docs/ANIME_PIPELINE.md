@@ -2,7 +2,7 @@
 
 This pipeline sits **alongside** the existing 9 AM news Shorts and 6 PM music video workflows. Those jobs are unchanged.
 
-It scans recent AI/animation trends, writes a 40–60 second 9:16 storyboard, generates character frames, renders 2D anime scenes (Vidu Q4) and vertical action clips (Kling AI), stitches them with ffmpeg, and **defaults to dry-run** so nothing is posted until you review the bundle.
+It scans recent AI/animation trends, writes a vertical storyboard, generates character frames, renders Sheru Bhai episodes on Google Flow/Veo and Anime Battle episodes on Kling AI, stitches them with ffmpeg, and **defaults to dry-run** so nothing is posted until you review the bundle.
 
 ## Account Split (Shinrai 571)
 
@@ -21,14 +21,43 @@ Rules:
 4. The canonical values live in `settings/anime_pipeline.yaml` under `accounts`. The pipeline refuses to run if those identities are swapped or mixed.
 5. `YOUTUBE_TOKEN` for this anime workflow must be authorized while signed in as `shinrai571@gmail.com` for `@shinrai571`. Do not mint that token from `manavp571@gmail.com`.
 
+## Weekly Content & Production Schedule
+
+The calendar is evaluated in `Asia/Kolkata`. Uploads happen **3 days per week**. Gap days never upload, even when `DRY_RUN=false`, unless you pass the explicit override `--allow-gap-day-upload` / `ALLOW_GAP_DAY_UPLOAD=true` / workflow input `allow_gap_day_upload`.
+
+| Day | Type | Work |
+| --- | --- | --- |
+| Monday | Upload | Sheru Bhai episode via Google Flow/Veo |
+| Tuesday | Gap | Research, scripting, pre-generate Anime Battle (Kling) |
+| Wednesday | Upload | Sheru Bhai episode via Google Flow/Veo |
+| Thursday | Gap | Research, scripting, pre-generate Anime Battle (Kling) |
+| Friday | Gap | Research and scripting only |
+| Saturday | Gap | Research and scripting only |
+| Sunday | Upload | Anime Battle episode via Kling AI Standard |
+
+Anime Battle batching: pre-generate **2 battles per week** on Tuesday and Thursday so **4 Sundays per month** are filled. Each battle targets **30–60 seconds**, with a storyline, character personality beats, and a cheering crowd in a tournament setting.
+
+Sheru Bhai continuity lives in `data/sherubhai_story_state.json` (`episode_number`, `current_arc`, `characters`, `running_gags`, `last_cliffhanger`, `next_hook`). Monday and Wednesday episodes continue that serialized state.
+
+## Credit refill calendar
+
+Generation credits belong to `manavp571@gmail.com`. The budget guard in `pipeline/anime/credit_budget.py` reports remaining days and recommended daily/weekly spend so Flow pre-generation finishes before the January reset without exhausting Kling credits early.
+
+| Plan | Balance | Refill / renewal | Notes |
+| --- | --- | --- | --- |
+| Google Flow (Veo) Pro | 1038 credits | `2027-01-01T18:02:00+05:30` (1 Jan 2027, 6:02 PM IST), monthly reset | Spend steadily so unused Flow credits are not stranded at reset |
+| Kling AI Standard | 716 credits | `2027-01-25T01:57:55+05:30` (25 Jan 2027, 1:57 AM IST) | 660 monthly + 10 daily subscriber credits; keep a reserve for Sunday battles |
+
+Canonical values live in `settings/anime_pipeline.yaml` under `credits`. Each run writes `credit_budget.json` with remaining days and recommended pace.
+
 ## What a run does
 
 1. **Trend & news scanner** — YouTube Data API when `YOUTUBE_API_KEY` is set, otherwise public YouTube RSS/channel feeds. Instagram Graph API hashtag scan when Meta credentials exist. Optional JSON/RSS `trend_feeds`. If every live source is missing or fails, configured seed topics are used.
-2. **Topic & storyboard agent** — Picks a topic or battle matchup and writes title, description, hashtags, and a scene-by-scene 9:16 shot list totaling 40–60 seconds. `CHARACTER_MODE=original` (default) invents original/parody characters. `CHARACTER_MODE=fan` allows fan matchups.
+2. **Topic & storyboard agent** — On Monday/Wednesday, continues the Sheru Bhai serialized story. On battle days, writes a 30–60 second tournament storyboard with personality beats and a cheering crowd. `CHARACTER_MODE=original` (default) invents original/parody characters. `CHARACTER_MODE=fan` allows fan matchups.
 3. **Character frames** — Midjourney Niji via your proxy/webhook (`MIDJOURNEY_API_URL`) or a local/manual directory (`MIDJOURNEY_FRAME_DIR`). **Midjourney has no official public API.** If neither is set, the pipeline falls back to fal.ai Flux (`FAL_KEY`), then the existing Gemini/Pollinations image path, then placeholder frames.
-4. **Scene generation** — Vidu Q4 (`VIDU_MODEL`, default `viduq4-preview`) for 2D anime scenes with reference images. Kling AI (`KLING_MODEL`, default `kling-4.5-preview`) for 9:16 action clips. Missing keys simulate clips with ffmpeg so dry-run still produces a review video.
+4. **Scene generation** — Google Flow/Veo (`FLOW_MODEL`, default `veo-3.1`) for Sheru Bhai. Kling AI Standard (`KLING_MODEL`, default `kling-4.5-preview`) for Anime Battle. Missing keys simulate clips with ffmpeg so dry-run still produces a review video.
 5. **Assembly** — ffmpeg concatenates clips, adds a soundtrack/voiceover hook, and writes subtitle hooks.
-6. **Publish** — `DRY_RUN=true` (default) skips YouTube and Instagram. `DRY_RUN=false` uploads a YouTube Short with the existing `YOUTUBE_TOKEN` OAuth setup and an Instagram Reel via Graph API.
+6. **Publish** — `DRY_RUN=true` (default) skips YouTube and Instagram. Gap days also skip upload even if `DRY_RUN=false`, unless the gap-day override is set. Upload days with `DRY_RUN=false` post a YouTube Short with the existing `YOUTUBE_TOKEN` OAuth setup and an Instagram Reel via Graph API.
 
 Review artifacts land in `output/anime/<timestamp>/`:
 
@@ -44,10 +73,11 @@ Review artifacts land in `output/anime/<timestamp>/`:
 
 Workflow file: [`.github/workflows/daily_anime_video.yml`](../.github/workflows/daily_anime_video.yml)
 
-- Daily schedule: `17 8 * * *` (8:17 AM UTC / 1:47 PM IST)
+- Daily schedule: `17 8 * * *` (8:17 AM UTC / 1:47 PM IST). The runner still starts every day; upload vs gap-day behavior is decided by the IST weekday.
 - Manual **Run workflow** (`workflow_dispatch`) with:
   - `dry_run` default **true**
   - optional `topic_override`
+  - `allow_gap_day_upload` default **false**
 
 Scheduled runs stay in dry-run unless the repository variable `ANIME_DRY_RUN` is set to `false`.
 
@@ -80,13 +110,14 @@ Only after you have reviewed dry-run artifacts:
    - Run **workflow_dispatch** with **dry_run unchecked**, or
    - Set repository variable `ANIME_DRY_RUN` to `false` for the daily schedule.
 
-Live posting is refused if `DRY_RUN` is anything other than an explicit false value.
+Live posting is refused if `DRY_RUN` is anything other than an explicit false value. Gap days still refuse uploads unless `allow_gap_day_upload` is explicitly true.
 
 ## Required GitHub Secrets
 
 | Secret | Account | Used for | Required for dry-run? |
 | --- | --- | --- | --- |
 | `GEMINI_API_KEY` | `manavp571@gmail.com` | Storyboard writing and optional Gemini character frames | No — template storyboard is used if missing |
+| `FLOW_API_KEY` | `manavp571@gmail.com` | Google Flow / Veo Pro generation for Sheru Bhai | No — Flow clips are simulated if missing |
 | `YOUTUBE_API_KEY` | `manavp571@gmail.com` | YouTube Data API trend search | No — public feeds / seeds are used |
 | `VIDU_API_KEY` | `manavp571@gmail.com` | Vidu Q4 scene generation | No — clips are simulated if missing |
 | `KLING_API_KEY` | `manavp571@gmail.com` | Kling modern API (`Authorization: Bearer`) | No — clips are simulated if missing |
@@ -108,6 +139,7 @@ See `SETUP_YOUTUBE.md` for minting `YOUTUBE_TOKEN`. For this anime pipeline, com
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `ANIME_DRY_RUN` | `true` | Scheduled runs stay dry-run unless this is `false` |
+| `FLOW_API_URL` | unset | Google Flow / Veo API URL for Sheru Bhai generation |
 | `ANIME_GENERATION_ACCOUNT` | `manavp571@gmail.com` | Must stay the generation account; pipeline rejects any other value |
 | `ANIME_UPLOAD_ACCOUNT` | `shinrai571@gmail.com` | Must stay the upload account; pipeline rejects any other value |
 | `ANIME_YOUTUBE_HANDLE` | `@shinrai571` | Destination YouTube channel |
