@@ -53,6 +53,11 @@ def test_anime_workflow_schedule_dispatch_and_dry_run_default() -> None:
     assert env["YOUTUBE_TOKEN"] == "${{ secrets.YOUTUBE_TOKEN }}"
     assert env["VIDU_API_KEY"] == "${{ secrets.VIDU_API_KEY }}"
     assert env["KLING_API_KEY"] == "${{ secrets.KLING_API_KEY }}"
+    workflow_text = ANIME_WORKFLOW.read_text(encoding="utf-8")
+    assert "manavp571@gmail.com" in workflow_text
+    assert "shinrai571@gmail.com" in workflow_text
+    assert "@shinrai571" in workflow_text
+    assert "dry_run defaults to true" in workflow_text
 
     artifact = next(step for step in job["steps"] if step.get("name") == "Upload review bundle")
     assert artifact["uses"].startswith("actions/upload-artifact")
@@ -77,3 +82,16 @@ def test_docs_list_secrets_and_midjourney_limitation() -> None:
     assert "no official public API" in docs.lower() or "no official public API" in docs
     assert "DRY_RUN=true" in docs
     assert "workflow_dispatch" in docs
+    assert "Account Split (Shinrai 571)" in docs
+    assert "manavp571@gmail.com" in docs
+    assert "shinrai571@gmail.com" in docs
+    assert "@shinrai571" in docs
+
+
+def test_yaml_declares_shinrai_account_split() -> None:
+    data = yaml.safe_load((ROOT / "settings" / "anime_pipeline.yaml").read_text(encoding="utf-8"))
+    accounts = data["accounts"]
+    assert accounts["generation_account"] == "manavp571@gmail.com"
+    assert accounts["upload_account"] == "shinrai571@gmail.com"
+    assert accounts["youtube_handle"] == "@shinrai571"
+    assert accounts["instagram_handle"] == "shinrai571"

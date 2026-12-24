@@ -33,7 +33,9 @@ def run_pipeline(
     console.print(
         Panel(
             "[bold cyan]Daily AI Anime Pipeline[/bold cyan]\n"
-            f"dry_run={settings.dry_run}  character_mode={settings.character_mode}",
+            f"dry_run={settings.dry_run}  character_mode={settings.character_mode}\n"
+            f"generate={settings.generation_account}  upload={settings.upload_account} "
+            f"({settings.youtube_handle} / {settings.instagram_handle})",
             border_style="cyan",
         )
     )
@@ -74,6 +76,7 @@ def run_pipeline(
         "created_at": datetime.now(timezone.utc).isoformat(),
         "dry_run": settings.dry_run,
         "character_mode": settings.character_mode,
+        "accounts": settings.account_split(),
         "topic_override": settings.topic_override,
         "work_dir": str(work_dir),
         "providers": provider_status,

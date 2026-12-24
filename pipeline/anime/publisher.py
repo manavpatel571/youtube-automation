@@ -20,12 +20,18 @@ def publish_or_hold(
     caption = _caption(storyboard)
     result = {
         "dry_run": settings.dry_run,
+        "accounts": settings.account_split(),
         "youtube": {"attempted": False, "published": False},
         "instagram": {"attempted": False, "published": False},
         "caption": caption,
     }
+    settings.validate_account_split()
     if settings.dry_run:
-        console.print("[yellow]DRY_RUN=true — skipping YouTube and Instagram publish.[/yellow]")
+        console.print(
+            "[yellow]DRY_RUN=true — skipping YouTube "
+            f"{settings.youtube_handle} and Instagram {settings.instagram_handle} publish "
+            f"as {settings.upload_account}.[/yellow]"
+        )
         result["youtube"]["reason"] = "dry_run"
         result["instagram"]["reason"] = "dry_run"
         return result
@@ -41,6 +47,9 @@ def publish_or_hold(
 def _publish_youtube(settings: AnimeSettings, storyboard: dict[str, Any], video_path: Path) -> dict[str, Any]:
     if not settings.youtube_token:
         raise RuntimeError("DRY_RUN=false but YOUTUBE_TOKEN is missing")
+    console.print(
+        f"[cyan]Uploading to YouTube {settings.youtube_handle} as {settings.upload_account}[/cyan]"
+    )
     from pipeline.youtube_uploader import upload_video
 
     tags = [tag.lstrip("#") for tag in storyboard.get("hashtags") or []]
@@ -52,18 +61,32 @@ def _publish_youtube(settings: AnimeSettings, storyboard: dict[str, Any], video_
         privacy="public",
         category_id="1",
     )
-    return {"attempted": True, "published": True, "id": response.get("id")}
+    return {
+        "attempted": True,
+        "published": True,
+        "id": response.get("id"),
+        "account": settings.upload_account,
+        "handle": settings.youtube_handle,
+    }
 
 
 def _publish_instagram(settings: AnimeSettings, caption: str, video_path: Path) -> dict[str, Any]:
     if not (settings.meta_access_token and settings.instagram_account_id):
         raise RuntimeError("DRY_RUN=false but META_ACCESS_TOKEN / INSTAGRAM_ACCOUNT_ID is missing")
+    console.print(
+        f"[cyan]Uploading to Instagram {settings.instagram_handle} as {settings.upload_account}[/cyan]"
+    )
     from pipeline.instagram_uploader import upload_reel
 
     ok = upload_reel(str(video_path), caption)
     if not ok:
         raise RuntimeError("Instagram Reel publish failed")
-    return {"attempted": True, "published": True}
+    return {
+        "attempted": True,
+        "published": True,
+        "account": settings.upload_account,
+        "handle": settings.instagram_handle,
+    }
 
 
 def _caption(storyboard: dict[str, Any]) -> str:

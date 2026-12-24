@@ -4,6 +4,23 @@ This pipeline sits **alongside** the existing 9 AM news Shorts and 6 PM music vi
 
 It scans recent AI/animation trends, writes a 40–60 second 9:16 storyboard, generates character frames, renders 2D anime scenes (Vidu Q4) and vertical action clips (Kling AI), stitches them with ffmpeg, and **defaults to dry-run** so nothing is posted until you review the bundle.
 
+## Account Split (Shinrai 571)
+
+Keep generation and publishing on separate Google accounts. A fresh clone must follow this split; do not reuse one login for both jobs.
+
+| Role | Account | Used for | Never used for |
+| --- | --- | --- | --- |
+| Video generation | `manavp571@gmail.com` | Google Flow / Veo Pro, Gemini, Kling, Vidu, Midjourney, fal.ai, ElevenLabs, and other generation credentials | YouTube or Instagram channel sign-in / upload |
+| Channel sign-in and upload | `shinrai571@gmail.com` | YouTube channel `@shinrai571` and Instagram `shinrai571` sign-in and uploading only | Any video generation, including Google Flow / Veo, Kling, Vidu, or Midjourney |
+
+Rules:
+
+1. **All video generation** uses `manavp571@gmail.com`. Never generate with `shinrai571@gmail.com`.
+2. **`shinrai571@gmail.com` is upload-only** for YouTube `@shinrai571` and Instagram `shinrai571`.
+3. Store generation API keys from the `manavp571@gmail.com` plans/projects. Store `YOUTUBE_TOKEN`, `META_ACCESS_TOKEN`, and `INSTAGRAM_ACCOUNT_ID` from the `shinrai571@gmail.com` channel login.
+4. The canonical values live in `settings/anime_pipeline.yaml` under `accounts`. The pipeline refuses to run if those identities are swapped or mixed.
+5. `YOUTUBE_TOKEN` for this anime workflow must be authorized while signed in as `shinrai571@gmail.com` for `@shinrai571`. Do not mint that token from `manavp571@gmail.com`.
+
 ## What a run does
 
 1. **Trend & news scanner** — YouTube Data API when `YOUTUBE_API_KEY` is set, otherwise public YouTube RSS/channel feeds. Instagram Graph API hashtag scan when Meta credentials exist. Optional JSON/RSS `trend_feeds`. If every live source is missing or fails, configured seed topics are used.
@@ -57,8 +74,8 @@ python main.py anime --dry-run
 
 Only after you have reviewed dry-run artifacts:
 
-1. Confirm YouTube OAuth (`YOUTUBE_TOKEN`) and Instagram Graph credentials already used by this repo.
-2. Add the generation secrets below (Vidu, Kling, and a character-frame provider).
+1. Confirm upload credentials belong to `shinrai571@gmail.com` for YouTube `@shinrai571` and Instagram `shinrai571` (`YOUTUBE_TOKEN`, `META_ACCESS_TOKEN`, `INSTAGRAM_ACCOUNT_ID`).
+2. Add the generation secrets below from `manavp571@gmail.com` (Google Flow / Veo, Vidu, Kling, Midjourney, and related keys). Never put generation keys on the Shinrai upload account.
 3. Either:
    - Run **workflow_dispatch** with **dry_run unchecked**, or
    - Set repository variable `ANIME_DRY_RUN` to `false` for the daily schedule.
@@ -67,30 +84,34 @@ Live posting is refused if `DRY_RUN` is anything other than an explicit false va
 
 ## Required GitHub Secrets
 
-| Secret | Used for | Required for dry-run? |
-| --- | --- | --- |
-| `GEMINI_API_KEY` | Storyboard writing and optional Gemini character frames | No — template storyboard is used if missing |
-| `YOUTUBE_API_KEY` | YouTube Data API trend search | No — public feeds / seeds are used |
-| `YOUTUBE_TOKEN` | Existing YouTube OAuth upload token JSON | Only for live posting |
-| `META_ACCESS_TOKEN` | Instagram Graph trend scan + Reel publish | Only for live Instagram posting / IG scan |
-| `INSTAGRAM_ACCOUNT_ID` | Instagram Graph user id | Same as above |
-| `VIDU_API_KEY` | Vidu Q4 scene generation | No — clips are simulated if missing |
-| `KLING_API_KEY` | Kling modern API (`Authorization: Bearer`) | No — clips are simulated if missing |
-| `KLING_ACCESS_KEY` | Kling legacy JWT access key | Only if `KLING_API_STYLE=legacy` |
-| `KLING_SECRET_KEY` | Kling legacy JWT secret | Only if `KLING_API_STYLE=legacy` |
-| `FAL_KEY` | fal.ai Flux fallback frames | No |
-| `MIDJOURNEY_API_URL` | Your Midjourney Niji proxy/webhook URL | No |
-| `MIDJOURNEY_API_KEY` | Optional bearer token for that proxy | No |
-| `ELEVENLABS_API_KEY` | Optional voiceover | No — a quiet original bed is mixed in |
-| `SERPER_API_KEY` | Unused by the anime pipeline; kept for existing jobs | No |
+| Secret | Account | Used for | Required for dry-run? |
+| --- | --- | --- | --- |
+| `GEMINI_API_KEY` | `manavp571@gmail.com` | Storyboard writing and optional Gemini character frames | No — template storyboard is used if missing |
+| `YOUTUBE_API_KEY` | `manavp571@gmail.com` | YouTube Data API trend search | No — public feeds / seeds are used |
+| `VIDU_API_KEY` | `manavp571@gmail.com` | Vidu Q4 scene generation | No — clips are simulated if missing |
+| `KLING_API_KEY` | `manavp571@gmail.com` | Kling modern API (`Authorization: Bearer`) | No — clips are simulated if missing |
+| `KLING_ACCESS_KEY` | `manavp571@gmail.com` | Kling legacy JWT access key | Only if `KLING_API_STYLE=legacy` |
+| `KLING_SECRET_KEY` | `manavp571@gmail.com` | Kling legacy JWT secret | Only if `KLING_API_STYLE=legacy` |
+| `FAL_KEY` | `manavp571@gmail.com` | fal.ai Flux fallback frames | No |
+| `MIDJOURNEY_API_URL` | `manavp571@gmail.com` | Your Midjourney Niji proxy/webhook URL | No |
+| `MIDJOURNEY_API_KEY` | `manavp571@gmail.com` | Optional bearer token for that proxy | No |
+| `ELEVENLABS_API_KEY` | `manavp571@gmail.com` | Optional voiceover | No — a quiet original bed is mixed in |
+| `YOUTUBE_TOKEN` | `shinrai571@gmail.com` | YouTube OAuth upload token for `@shinrai571` | Only for live posting |
+| `META_ACCESS_TOKEN` | `shinrai571@gmail.com` | Instagram Graph trend scan + Reel publish for `shinrai571` | Only for live Instagram posting / IG scan |
+| `INSTAGRAM_ACCOUNT_ID` | `shinrai571@gmail.com` | Instagram Graph user id for `shinrai571` | Same as above |
+| `SERPER_API_KEY` | unused | Unused by the anime pipeline; kept for existing jobs | No |
 
-`YOUTUBE_TOKEN` is the same secret the 9 AM / 6 PM uploaders already use. See `SETUP_YOUTUBE.md`.
+See `SETUP_YOUTUBE.md` for minting `YOUTUBE_TOKEN`. For this anime pipeline, complete that OAuth flow while signed in as `shinrai571@gmail.com` on `@shinrai571`.
 
 ## GitHub Variables (optional)
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `ANIME_DRY_RUN` | `true` | Scheduled runs stay dry-run unless this is `false` |
+| `ANIME_GENERATION_ACCOUNT` | `manavp571@gmail.com` | Must stay the generation account; pipeline rejects any other value |
+| `ANIME_UPLOAD_ACCOUNT` | `shinrai571@gmail.com` | Must stay the upload account; pipeline rejects any other value |
+| `ANIME_YOUTUBE_HANDLE` | `@shinrai571` | Destination YouTube channel |
+| `ANIME_INSTAGRAM_HANDLE` | `shinrai571` | Destination Instagram account |
 | `CHARACTER_MODE` | `original` | `original` (parody/original cast) or `fan` |
 | `VIDU_MODEL` | `viduq4-preview` | Vidu model name |
 | `VIDU_API_BASE` | `https://api.vidu.com` | Vidu API host |

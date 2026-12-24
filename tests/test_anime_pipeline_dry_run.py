@@ -12,7 +12,7 @@ import yaml
 
 from pipeline.anime.media import probe_duration, still_to_clip
 from pipeline.anime.pipeline import run_pipeline
-from pipeline.anime.settings import load_settings
+from pipeline.anime.settings import AccountSplitError, load_settings
 from pipeline.anime.storyboard_agent import generate_storyboard, select_topic
 from pipeline.anime.trend_scanner import analyze_items, scan_trends
 
@@ -21,6 +21,22 @@ def test_dry_run_defaults_true(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("DRY_RUN", raising=False)
     settings = load_settings()
     assert settings.dry_run is True
+    assert settings.generation_account == "manavp571@gmail.com"
+    assert settings.upload_account == "shinrai571@gmail.com"
+    assert settings.youtube_handle == "@shinrai571"
+    assert settings.instagram_handle == "shinrai571"
+
+
+def test_account_split_rejects_swapped_identities(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("ANIME_GENERATION_ACCOUNT", "shinrai571@gmail.com")
+    with pytest.raises(AccountSplitError, match="manavp571@gmail.com"):
+        load_settings()
+
+
+def test_account_split_rejects_generation_upload_account(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("ANIME_UPLOAD_ACCOUNT", "manavp571@gmail.com")
+    with pytest.raises(AccountSplitError, match="shinrai571@gmail.com"):
+        load_settings()
 
 
 def test_trend_scanner_falls_back_without_keys() -> None:
@@ -245,6 +261,8 @@ def test_dry_run_pipeline_end_to_end_with_mocked_apis(tmp_path: Path, monkeypatc
 
     work_dir = Path(manifest["work_dir"])
     assert manifest["dry_run"] is True
+    assert manifest["accounts"]["generation_account"] == "manavp571@gmail.com"
+    assert manifest["accounts"]["upload_account"] == "shinrai571@gmail.com"
     assert (work_dir / "manifest.json").exists()
     assert (work_dir / "storyboard.json").exists()
     assert (work_dir / "prompts.txt").exists()

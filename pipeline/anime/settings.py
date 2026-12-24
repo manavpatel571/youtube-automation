@@ -14,6 +14,15 @@ load_dotenv(PROJECT_ROOT / ".env")
 
 DEFAULT_CONFIG_PATH = PROJECT_ROOT / "settings" / "anime_pipeline.yaml"
 
+GENERATION_ACCOUNT = "manavp571@gmail.com"
+UPLOAD_ACCOUNT = "shinrai571@gmail.com"
+YOUTUBE_HANDLE = "@shinrai571"
+INSTAGRAM_HANDLE = "shinrai571"
+
+
+class AccountSplitError(ValueError):
+    """Raised when generation and upload identities are mixed or swapped."""
+
 
 def _truthy(value: str | None, default: bool) -> bool:
     if value is None or str(value).strip() == "":
@@ -44,6 +53,10 @@ class AnimeSettings:
     dry_run: bool = True
     topic_override: str = ""
     character_mode: str = "original"
+    generation_account: str = GENERATION_ACCOUNT
+    upload_account: str = UPLOAD_ACCOUNT
+    youtube_handle: str = YOUTUBE_HANDLE
+    instagram_handle: str = INSTAGRAM_HANDLE
     target_duration_seconds: int = 48
     min_duration_seconds: int = 40
     max_duration_seconds: int = 60
@@ -118,9 +131,49 @@ class AnimeSettings:
                 "model": self.kling_model,
                 "style": self.kling_api_style,
             },
-            "youtube_upload": {"configured": bool(self.youtube_token)},
+            "youtube_upload": {
+                "configured": bool(self.youtube_token),
+                "account": self.upload_account,
+                "handle": self.youtube_handle,
+            },
+            "instagram_upload": {
+                "configured": bool(self.meta_access_token and self.instagram_account_id),
+                "account": self.upload_account,
+                "handle": self.instagram_handle,
+            },
             "elevenlabs": {"configured": bool(self.elevenlabs_api_key)},
+            "accounts": self.account_split(),
         }
+
+    def account_split(self) -> dict[str, str]:
+        return {
+            "generation_account": self.generation_account,
+            "upload_account": self.upload_account,
+            "youtube_handle": self.youtube_handle,
+            "instagram_handle": self.instagram_handle,
+        }
+
+    def validate_account_split(self) -> None:
+        generation = self.generation_account.strip().lower()
+        upload = self.upload_account.strip().lower()
+        if generation != GENERATION_ACCOUNT:
+            raise AccountSplitError(
+                f"Video generation must use {GENERATION_ACCOUNT}, not {self.generation_account}."
+            )
+        if upload != UPLOAD_ACCOUNT:
+            raise AccountSplitError(
+                f"YouTube/Instagram upload must use {UPLOAD_ACCOUNT}, not {self.upload_account}."
+            )
+        if generation == upload:
+            raise AccountSplitError("Generation and upload accounts must stay separate.")
+        if self.youtube_handle.strip() != YOUTUBE_HANDLE:
+            raise AccountSplitError(
+                f"YouTube uploads must target {YOUTUBE_HANDLE}, not {self.youtube_handle}."
+            )
+        if self.instagram_handle.strip() != INSTAGRAM_HANDLE:
+            raise AccountSplitError(
+                f"Instagram uploads must target {INSTAGRAM_HANDLE}, not {self.instagram_handle}."
+            )
 
 
 def load_settings(
@@ -132,6 +185,7 @@ def load_settings(
         os.getenv("ANIME_CONFIG_PATH", DEFAULT_CONFIG_PATH)
     )
     raw = _load_yaml(path)
+    accounts = raw.get("accounts") or {}
     vidu = raw.get("vidu") or {}
     kling = raw.get("kling") or {}
     fal = raw.get("fal") or {}
@@ -143,6 +197,22 @@ def load_settings(
         dry_run=_truthy(os.getenv("DRY_RUN"), True) if dry_run is None else dry_run,
         topic_override=(topic_override if topic_override is not None else os.getenv("TOPIC_OVERRIDE", "")).strip(),
         character_mode=os.getenv("CHARACTER_MODE", raw.get("character_mode", "original")).strip().lower(),
+        generation_account=os.getenv(
+            "ANIME_GENERATION_ACCOUNT",
+            accounts.get("generation_account", GENERATION_ACCOUNT),
+        ).strip(),
+        upload_account=os.getenv(
+            "ANIME_UPLOAD_ACCOUNT",
+            accounts.get("upload_account", UPLOAD_ACCOUNT),
+        ).strip(),
+        youtube_handle=os.getenv(
+            "ANIME_YOUTUBE_HANDLE",
+            accounts.get("youtube_handle", YOUTUBE_HANDLE),
+        ).strip(),
+        instagram_handle=os.getenv(
+            "ANIME_INSTAGRAM_HANDLE",
+            accounts.get("instagram_handle", INSTAGRAM_HANDLE),
+        ).strip(),
         target_duration_seconds=int(os.getenv("ANIME_TARGET_DURATION", raw.get("target_duration_seconds", 48))),
         min_duration_seconds=int(raw.get("min_duration_seconds", 40)),
         max_duration_seconds=int(raw.get("max_duration_seconds", 60)),
@@ -193,6 +263,7 @@ def load_settings(
     )
     if settings.character_mode not in {"original", "fan"}:
         settings.character_mode = "original"
+    settings.validate_account_split()
     settings.output_root.mkdir(parents=True, exist_ok=True)
     settings.history_file.parent.mkdir(parents=True, exist_ok=True)
     return settings

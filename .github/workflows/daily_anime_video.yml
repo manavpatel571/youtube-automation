@@ -49,15 +49,22 @@ jobs:
 
       - name: Run anime pipeline
         env:
+          # dry_run defaults to true on workflow_dispatch and on the daily schedule
+          # unless repo variable ANIME_DRY_RUN is explicitly set to false.
           DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && (inputs.dry_run && 'true' || 'false') || (vars.ANIME_DRY_RUN != '' && vars.ANIME_DRY_RUN || 'true') }}
           TOPIC_OVERRIDE: ${{ github.event_name == 'workflow_dispatch' && inputs.topic_override || '' }}
           CHARACTER_MODE: ${{ vars.CHARACTER_MODE || 'original' }}
+          # Account split (Shinrai 571):
+          #   generation = manavp571@gmail.com  — Google Flow/Veo, Gemini, Kling, Vidu, Midjourney
+          #   upload     = shinrai571@gmail.com — YouTube @shinrai571 and Instagram shinrai571 only
+          ANIME_GENERATION_ACCOUNT: ${{ vars.ANIME_GENERATION_ACCOUNT || 'manavp571@gmail.com' }}
+          ANIME_UPLOAD_ACCOUNT: ${{ vars.ANIME_UPLOAD_ACCOUNT || 'shinrai571@gmail.com' }}
+          ANIME_YOUTUBE_HANDLE: ${{ vars.ANIME_YOUTUBE_HANDLE || '@shinrai571' }}
+          ANIME_INSTAGRAM_HANDLE: ${{ vars.ANIME_INSTAGRAM_HANDLE || 'shinrai571' }}
+          # Generation secrets — must belong to manavp571@gmail.com. Never use shinrai571 here.
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
           YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
-          YOUTUBE_TOKEN: ${{ secrets.YOUTUBE_TOKEN }}
-          META_ACCESS_TOKEN: ${{ secrets.META_ACCESS_TOKEN }}
-          INSTAGRAM_ACCOUNT_ID: ${{ secrets.INSTAGRAM_ACCOUNT_ID }}
           VIDU_API_KEY: ${{ secrets.VIDU_API_KEY }}
           VIDU_MODEL: ${{ vars.VIDU_MODEL }}
           VIDU_API_BASE: ${{ vars.VIDU_API_BASE }}
@@ -71,6 +78,11 @@ jobs:
           MIDJOURNEY_API_URL: ${{ secrets.MIDJOURNEY_API_URL }}
           MIDJOURNEY_API_KEY: ${{ secrets.MIDJOURNEY_API_KEY }}
           MIDJOURNEY_FRAME_DIR: ${{ vars.MIDJOURNEY_FRAME_DIR }}
+          # Upload / channel sign-in secrets — must belong to shinrai571@gmail.com
+          # for YouTube @shinrai571 and Instagram shinrai571. Never use these for generation.
+          YOUTUBE_TOKEN: ${{ secrets.YOUTUBE_TOKEN }}
+          META_ACCESS_TOKEN: ${{ secrets.META_ACCESS_TOKEN }}
+          INSTAGRAM_ACCOUNT_ID: ${{ secrets.INSTAGRAM_ACCOUNT_ID }}
           TREND_FEED_URLS: ${{ vars.TREND_FEED_URLS }}
           YOUTUBE_TREND_QUERIES: ${{ vars.YOUTUBE_TREND_QUERIES }}
           INSTAGRAM_TREND_HASHTAGS: ${{ vars.INSTAGRAM_TREND_HASHTAGS }}

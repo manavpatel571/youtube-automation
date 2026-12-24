@@ -1,6 +1,17 @@
 # Daily AI anime / animation pipeline configuration.
 # Environment variables override these values when set.
 
+# Shinrai 571 account split — do not mix these identities.
+# generation_account owns ALL video generation credentials:
+#   Google Flow / Veo Pro, Gemini, Kling, Vidu, Midjourney, fal.ai, ElevenLabs.
+# upload_account is used ONLY to sign in and upload to YouTube (@shinrai571)
+#   and Instagram (shinrai571). Never generate video with the upload account.
+accounts:
+  generation_account: "manavp571@gmail.com"
+  upload_account: "shinrai571@gmail.com"
+  youtube_handle: "@shinrai571"
+  instagram_handle: "shinrai571"
+
 character_mode: original  # original | fan
 target_duration_seconds: 48
 min_duration_seconds: 40
