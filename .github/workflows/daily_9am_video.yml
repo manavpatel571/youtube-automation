@@ -20,18 +20,18 @@ jobs:
         with:
           python-version: '3.11'
 
-      - name: Install System Dependencies (ImageMagick)
+      - name: Install System Dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y imagemagick ffmpeg fonts-liberation
-          # Fix ImageMagick policy to allow MoviePy text generation
-          sudo sed -i '/pattern="@\*"/d' /etc/ImageMagick-6/policy.xml
+          # MoviePy >=2 draws captions with Pillow, and this repo never calls
+          # ImageMagick. ubuntu-latest is Ubuntu 26.04, which ships ImageMagick 7
+          # only, so the old /etc/ImageMagick-6/policy.xml edit exited 2.
+          sudo apt-get install -y ffmpeg fonts-liberation
 
       - name: Install Python Dependencies
         run: |
           python -m pip install --upgrade pip
           pip install .
-          pip install instagrapi
 
       - name: Cache/Restore Draft Videos
         uses: actions/cache@v4
